@@ -2,7 +2,10 @@
 
 An end-to-end **Live API ELT Pipeline** ingesting hourly air quality data from the **Open-Meteo Air Quality API** for major Indian cities (**Delhi NCR**, **Bengaluru**, **Mumbai**, **Chennai**) into **DuckDB** and transforming it with **dbt Core**, backed by **pytest** unit tests, source freshness checks, and **GitHub Actions** workflows.
 
-> **Tech Stack:** Python • DuckDB • dbt Core • pytest • GitHub Actions (`CI` + `Scheduled ELT`)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![DuckDB](https://img.shields.io/badge/DuckDB-Warehouse-FFF000?logo=duckdb&logoColor=black)
+![dbt Core](https://img.shields.io/badge/dbt%20Core-Transformations-FF694B?logo=dbt&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white)
 
 ## Contents
 
