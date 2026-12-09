@@ -47,9 +47,19 @@ def load_batch(con: duckdb.DuckDBPyConnection, parquet_path: Path, batch_date: s
         f"CREATE TABLE IF NOT EXISTS raw.air_quality_hourly AS "
         f"SELECT * FROM read_parquet('{parquet_path.as_posix()}') WHERE 1=0;"
     )
+    existing_cols = {
+        row[0] for row in con.execute("DESCRIBE raw.air_quality_hourly;").fetchall()
+    }
+    for col_name, col_type, *_ in con.execute(
+        f"DESCRIBE SELECT * FROM read_parquet('{parquet_path.as_posix()}');"
+    ).fetchall():
+        if col_name not in existing_cols:
+            con.execute(
+                f"ALTER TABLE raw.air_quality_hourly ADD COLUMN {col_name} {col_type};"
+            )
     con.execute("DELETE FROM raw.air_quality_hourly WHERE batch_date = ?;", [batch_date])
     con.execute(
-        f"INSERT INTO raw.air_quality_hourly SELECT * FROM read_parquet('{parquet_path.as_posix()}');"
+        f"INSERT INTO raw.air_quality_hourly BY NAME SELECT * FROM read_parquet('{parquet_path.as_posix()}');"
     )
     count = con.execute(
         "SELECT COUNT(*) FROM raw.air_quality_hourly WHERE batch_date = ?;", [batch_date]
