@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,45 @@ LOCATIONS = [
 ]
 
 HOURLY_VARS = "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,ozone,european_aqi"
+EXPECTED_HOURLY_KEYS = {
+    "time",
+    "pm10",
+    "pm2_5",
+    "carbon_monoxide",
+    "nitrogen_dioxide",
+    "ozone",
+    "european_aqi",
+}
+
+
+def validate_payload_schema(payload: dict[str, Any]) -> None:
+    """Fail fast on API contract / schema drift."""
+    hourly = payload.get("hourly")
+    if not isinstance(hourly, dict):
+        raise ValueError("Missing 'hourly' object in API payload")
+    missing = EXPECTED_HOURLY_KEYS - set(hourly.keys())
+    if missing:
+        raise ValueError(f"Schema drift detected: missing keys {sorted(missing)}")
+
+
+def _write_quarantine(
+    output_dir: Path, batch_date: str, location_id: str, error: str, payload: Any
+) -> None:
+    q_dir = output_dir.parent / "quarantine" / batch_date
+    q_dir.mkdir(parents=True, exist_ok=True)
+    q_file = q_dir / f"{location_id}.json"
+    q_file.write_text(
+        json.dumps(
+            {
+                "location_id": location_id,
+                "batch_date": batch_date,
+                "error": error,
+                "payload": payload,
+            },
+            indent=2,
+        )
+    )
+    print(f"[fetch_api_data] Quarantined {location_id} -> {q_file} ({error})")
 
 
 def _build_session() -> requests.Session:
@@ -105,29 +145,34 @@ def fetch_and_save(output_dir: Path, batch_date: str, past_days: int = 2, use_fi
     frames = []
 
     for loc in LOCATIONS:
-        if use_fixture:
-            payload = _generate_fixture_payload(loc, batch_date)
-        else:
-            params = {
-                "latitude": loc["latitude"],
-                "longitude": loc["longitude"],
-                "hourly": HOURLY_VARS,
-                "past_days": past_days,
-                "forecast_days": 1,
-                "timezone": "UTC",
-            }
-            resp = session.get(OPEN_METEO_URL, params=params, timeout=20)
-            resp.raise_for_status()
-            payload = resp.json()
+        payload: Any = None
+        try:
+            if use_fixture:
+                payload = _generate_fixture_payload(loc, batch_date)
+            else:
+                params = {
+                    "latitude": loc["latitude"],
+                    "longitude": loc["longitude"],
+                    "hourly": HOURLY_VARS,
+                    "past_days": past_days,
+                    "forecast_days": 1,
+                    "timezone": "UTC",
+                }
+                resp = session.get(OPEN_METEO_URL, params=params, timeout=20)
+                resp.raise_for_status()
+                payload = resp.json()
 
-        df = flatten_open_meteo_payload(
-            payload=payload,
-            location=loc,
-            extracted_at_utc=extracted_at_utc,
-            batch_date=batch_date,
-        )
-        if not df.empty:
-            frames.append(df)
+            validate_payload_schema(payload)
+            df = flatten_open_meteo_payload(
+                payload=payload,
+                location=loc,
+                extracted_at_utc=extracted_at_utc,
+                batch_date=batch_date,
+            )
+            if not df.empty:
+                frames.append(df)
+        except Exception as exc:
+            _write_quarantine(output_dir, batch_date, loc["location_id"], str(exc), payload)
 
     if not frames:
         raise RuntimeError("No air quality records were fetched.")

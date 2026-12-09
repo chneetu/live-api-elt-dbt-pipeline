@@ -1,0 +1,16 @@
+version: 2
+
+exposures:
+  - name: india_air_quality_monitor
+    label: India City Air Quality & AQI Trend Dashboard
+    type: dashboard
+    maturity: high
+    description: >
+      Operational dashboard tracking daily & 7-day rolling AQI, PM2.5,
+      and unhealthy-day alerts across Delhi NCR, Bengaluru, Mumbai, and Chennai.
+    depends_on:
+      - ref('fct_daily_city_air_quality')
+      - ref('dim_locations')
+    owner:
+      name: chneetu
+      email: neetu.chaudhary13@gmail.com
