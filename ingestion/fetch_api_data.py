@@ -12,6 +12,7 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+import time
 from typing import Any
 
 import pandas as pd
@@ -146,6 +147,8 @@ def fetch_and_save(output_dir: Path, batch_date: str, past_days: int = 2, use_fi
 
     for loc in LOCATIONS:
         payload: Any = None
+        t0 = time.perf_counter()
+        status_code = 200
         try:
             if use_fixture:
                 payload = _generate_fixture_payload(loc, batch_date)
@@ -159,9 +162,11 @@ def fetch_and_save(output_dir: Path, batch_date: str, past_days: int = 2, use_fi
                     "timezone": "UTC",
                 }
                 resp = session.get(OPEN_METEO_URL, params=params, timeout=20)
+                status_code = resp.status_code
                 resp.raise_for_status()
                 payload = resp.json()
 
+            latency_ms = round((time.perf_counter() - t0) * 1000, 2)
             validate_payload_schema(payload)
             df = flatten_open_meteo_payload(
                 payload=payload,
@@ -169,6 +174,8 @@ def fetch_and_save(output_dir: Path, batch_date: str, past_days: int = 2, use_fi
                 extracted_at_utc=extracted_at_utc,
                 batch_date=batch_date,
             )
+            df["http_status_code"] = status_code
+            df["response_latency_ms"] = latency_ms
             if not df.empty:
                 frames.append(df)
         except Exception as exc:
@@ -193,17 +200,31 @@ def main() -> None:
         default=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         help="Batch date (YYYY-MM-DD).",
     )
+    parser.add_argument("--start-date", default=None, help="Backfill start date (YYYY-MM-DD).")
+    parser.add_argument("--end-date", default=None, help="Backfill end date (YYYY-MM-DD).")
     parser.add_argument("--past-days", type=int, default=2, help="Number of past days to fetch.")
     parser.add_argument("--output-dir", default="data/raw", help="Output root directory.")
     parser.add_argument("--fixture", action="store_true", help="Use deterministic offline fixture data.")
     args = parser.parse_args()
 
-    fetch_and_save(
-        output_dir=Path(args.output_dir),
-        batch_date=args.batch_date,
-        past_days=args.past_days,
-        use_fixture=args.fixture,
-    )
+    if args.start_date and args.end_date:
+        cur = datetime.strptime(args.start_date, "%Y-%m-%d")
+        end = datetime.strptime(args.end_date, "%Y-%m-%d")
+        while cur <= end:
+            fetch_and_save(
+                output_dir=Path(args.output_dir),
+                batch_date=cur.strftime("%Y-%m-%d"),
+                past_days=args.past_days,
+                use_fixture=args.fixture,
+            )
+            cur += timedelta(days=1)
+    else:
+        fetch_and_save(
+            output_dir=Path(args.output_dir),
+            batch_date=args.batch_date,
+            past_days=args.past_days,
+            use_fixture=args.fixture,
+        )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,41 @@
+version: 2
+
+semantic_models:
+  - name: air_quality_daily
+    description: "Daily city air quality semantic model for MetricFlow."
+    model: ref('fct_daily_city_air_quality')
+    defaults:
+      agg_time_dimension: observed_date
+    entities:
+      - name: daily_air_quality
+        type: primary
+        expr: daily_air_quality_sk
+      - name: location
+        type: foreign
+        expr: location_id
+    dimensions:
+      - name: observed_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: is_unhealthy_day
+        type: categorical
+    measures:
+      - name: avg_aqi_measure
+        agg: average
+        expr: avg_aqi
+      - name: unhealthy_day_count
+        agg: sum
+        expr: case when is_unhealthy_day then 1 else 0 end
+
+metrics:
+  - name: avg_daily_aqi
+    label: Average Daily AQI
+    type: simple
+    type_params:
+      measure: avg_aqi_measure
+  - name: high_pollution_days
+    label: High Pollution Days
+    type: simple
+    type_params:
+      measure: unhealthy_day_count

@@ -3,9 +3,21 @@
 from pathlib import Path
 
 import duckdb
+import pytest
 
-from ingestion.fetch_api_data import LOCATIONS, _generate_fixture_payload, flatten_open_meteo_payload
+from ingestion.fetch_api_data import (
+    LOCATIONS,
+    _generate_fixture_payload,
+    flatten_open_meteo_payload,
+    validate_payload_schema,
+)
 from ingestion.load_raw_to_warehouse import load_batch
+
+
+def test_validate_payload_schema_detects_drift() -> None:
+    bad_payload = {"hourly": {"time": ["2026-01-01T00:00"]}}
+    with pytest.raises(ValueError, match="Schema drift detected"):
+        validate_payload_schema(bad_payload)
 
 
 def test_flatten_open_meteo_payload() -> None:
