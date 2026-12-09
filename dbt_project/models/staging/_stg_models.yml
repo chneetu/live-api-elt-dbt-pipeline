@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_air_quality_hourly
+    description: "Deduplicated, type-casted hourly air quality observations."
+    columns:
+      - name: observation_sk
+        tests:
+          - unique
+          - not_null
+      - name: location_id
+        tests:
+          - not_null
+      - name: observed_at_utc
+        tests:
+          - not_null

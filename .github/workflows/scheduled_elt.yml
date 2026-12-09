@@ -1,0 +1,43 @@
+name: Scheduled Live API ELT
+
+on:
+  schedule:
+    - cron: "0 2 * * *" # Daily at 02:00 UTC
+  workflow_dispatch:
+
+jobs:
+  run-live-elt:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: live-api-elt-dbt-pipeline
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: live-api-elt-dbt-pipeline/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fetch live Open-Meteo API & load DuckDB
+        run: |
+          python ingestion/fetch_api_data.py --past-days 2
+          python ingestion/load_raw_to_warehouse.py
+
+      - name: Run dbt source freshness & dbt build
+        env:
+          DBT_DUCKDB_PATH: ../data/air_quality.duckdb
+        run: |
+          cd dbt_project
+          dbt deps --profiles-dir .
+          dbt source freshness --profiles-dir .
+          dbt build --profiles-dir .

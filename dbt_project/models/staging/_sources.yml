@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Raw hourly air quality payloads ingested from Open-Meteo API."
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 48, period: hour}
+    tables:
+      - name: air_quality_hourly
+        description: "Hourly air quality observations per city."
+        loaded_at_field: "cast(extracted_at_utc as timestamptz)"

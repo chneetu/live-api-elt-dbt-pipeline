@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: dim_locations
+    description: "City/location dimension for air quality monitoring."
+    columns:
+      - name: location_id
+        tests:
+          - unique
+          - not_null
+      - name: city
+        tests:
+          - not_null
+
+  - name: fct_daily_city_air_quality
+    description: "Incremental daily air quality fact table per city (grain: location_id + observed_date)."
+    columns:
+      - name: daily_air_quality_sk
+        tests:
+          - unique
+          - not_null
+      - name: location_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_locations')
+                field: location_id
+      - name: observed_date
+        tests:
+          - not_null
